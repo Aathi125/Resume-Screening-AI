@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resume Screening AI</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">⟨AI⟩</span>
+        <span class="logo-text">Resume Screener</span>
+      </div>
+      <span class="badge">Powered by Gemini</span>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <section class="hero">
+      <h1>Resume Screening <span class="accent">AI</span></h1>
+      <p class="subtitle">Upload a CV (PDF or DOCX) + paste a job description — get an instant AI match analysis.</p>
+    </section>
+
+    <!-- ── Input Section ──────────────────────────────────────────────── -->
+    <section class="input-section">
+      <div class="input-grid">
+
+        <!-- LEFT: Job Description -->
+        <div class="input-card">
+          <label for="jobDesc">
+            <span class="label-icon">📋</span> Job Description
+          </label>
+          <textarea
+            id="jobDesc"
+            placeholder="Paste the full job posting here...
+
+e.g. We are hiring a Software Engineer with 2+ years of Python experience, Flask, REST APIs, SQL, and strong communication skills."
+          ></textarea>
+          <div class="char-count" id="jobCharCount">0 characters</div>
+        </div>
+
+        <!-- RIGHT: CV Upload -->
+        <div class="input-card">
+          <label>
+            <span class="label-icon">📄</span> Candidate CV / Resume
+          </label>
+
+          <!-- Drag & Drop Upload Zone -->
+          <div class="upload-zone" id="uploadZone"
+               ondragover="handleDragOver(event)"
+               ondragleave="handleDragLeave(event)"
+               ondrop="handleDrop(event)">
+            <div class="upload-icon">⬆</div>
+            <p class="upload-title">Drag & drop your CV here</p>
+            <p class="upload-sub">PDF, DOCX, or TXT · Max 5MB</p>
+            <label class="upload-btn" for="cvFileInput">Browse file</label>
+            <input type="file" id="cvFileInput" accept=".pdf,.docx,.txt" style="display:none"
+                   onchange="handleFileSelect(this.files[0])" />
+          </div>
+
+          <!-- File status (shown after upload) -->
+          <div class="file-status" id="fileStatus" style="display:none">
+            <span class="file-icon">📎</span>
+            <span class="file-name" id="fileName"></span>
+            <span class="file-chars" id="fileChars"></span>
+            <button class="file-remove" onclick="removeFile()" title="Remove file">✕</button>
+          </div>
+
+          <!-- Extracted text preview (collapsed by default) -->
+          <div class="extracted-preview" id="extractedPreview" style="display:none">
+            <div class="preview-header">
+              <span>Extracted text preview</span>
+              <button onclick="togglePreview()" id="previewToggleBtn">Show</button>
+            </div>
+            <textarea id="resumeText" class="preview-textarea" style="display:none"
+                      placeholder="Extracted CV text will appear here..."></textarea>
+          </div>
+
+          <!-- Manual paste fallback -->
+          <div class="fallback-toggle">
+            <button class="fallback-btn" onclick="toggleManualPaste()" id="fallbackBtn">
+              ✏ Paste text manually instead
+            </button>
+          </div>
+          <textarea id="resumeManual" class="manual-textarea" style="display:none"
+                    placeholder="Paste resume text here manually..."></textarea>
+        </div>
+
+      </div>
+
+      <button class="analyze-btn" id="analyzeBtn" onclick="analyzeResume()">
+        <span class="btn-text">Analyze Resume Match</span>
+        <span class="btn-arrow">→</span>
+      </button>
+    </section>
+
+    <!-- ── Loading ────────────────────────────────────────────────────── -->
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <p>Analyzing with Gemini AI<span class="dots"></span></p>
+    </div>
+
+    <!-- ── Error ──────────────────────────────────────────────────────── -->
+    <div class="error-box" id="errorBox">
+      <span class="error-icon">⚠</span>
+      <span id="errorText"></span>
+    </div>
+
+    <!-- ── Results ────────────────────────────────────────────────────── -->
+    <section class="results" id="results">
+
+      <div class="verdict-row">
+        <div class="candidate-info">
+          <span class="candidate-label">Candidate:</span>
+          <span class="candidate-name" id="candidateName"></span>
+        </div>
+        <div>
+          <span class="verdict-label">Verdict:</span>
+          <span class="verdict-badge" id="verdictBadge"></span>
+        </div>
+      </div>
+
+      <div class="score-grid">
+        <div class="score-card">
+          <div class="score-label">Overall Match</div>
+          <div class="score-value" id="scoreOverall">—</div>
+          <div class="score-bar"><div class="score-fill" id="barOverall"></div></div>
+        </div>
+        <div class="score-card">
+          <div class="score-label">Skills Match</div>
+          <div class="score-value" id="scoreSkills">—</div>
+          <div class="score-bar"><div class="score-fill" id="barSkills"></div></div>
+        </div>
+        <div class="score-card">
+          <div class="score-label">Experience</div>
+          <div class="score-value" id="scoreExperience">—</div>
+          <div class="score-bar"><div class="score-fill" id="barExperience"></div></div>
+        </div>
+        <div class="score-card">
+          <div class="score-label">Education</div>
+          <div class="score-value" id="scoreEducation">—</div>
+          <div class="score-bar"><div class="score-fill" id="barEducation"></div></div>
+        </div>
+      </div>
+
+      <div class="skills-row">
+        <div class="skills-box matched">
+          <h3>✓ Matched Skills</h3>
+          <div class="skills-tags" id="matchedSkills"></div>
+        </div>
+        <div class="skills-box missing">
+          <h3>✗ Missing Skills</h3>
+          <div class="skills-tags" id="missingSkills"></div>
+        </div>
+      </div>
+
+      <div class="feedback-grid">
+        <div class="feedback-card">
+          <h3>Strengths</h3>
+          <p id="feedbackStrengths"></p>
+        </div>
+        <div class="feedback-card">
+          <h3>Gaps</h3>
+          <p id="feedbackGaps"></p>
+        </div>
+      </div>
+
+      <div class="recommendation-card">
+        <h3>Recommendation</h3>
+        <p id="feedbackRecommendation"></p>
+      </div>
+
+      <button class="reset-btn" onclick="resetForm()">← Analyze another resume</button>
+
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <p>Resume Screening AI · Built with Flask + Google Gemini · Portfolio Project</p>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
