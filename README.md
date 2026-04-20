@@ -3,6 +3,7 @@
 An AI-powered resume screening web app built with **Python Flask** and **Google Gemini** (free tier). Designed as a beginner-friendly portfolio project for third-year undergraduates and interns.
 
 ---
+![Website Image](assets/resume.png)
 
 ## What It Does
 
